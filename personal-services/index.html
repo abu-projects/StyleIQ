@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f9f7f4">
+  <title>StyleIQ — Personal services</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="icons.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <aside class="rail">
+    <div class="brand">StyleIQ</div>
+    <p>Personal services</p>
+    <div class="row spread progress">Screen inventory <span id="count"></span></div>
+    <div class="track"><div id="bar"></div></div>
+    <input type="search" id="find" placeholder="Find a screen…" aria-label="Find a screen">
+    <nav id="index" aria-label="Screens"></nav>
+  </aside>
+  <main>
+    <div class="compact">
+      <button data-move="-1" aria-label="Previous screen">‹</button>
+      <select id="jump" aria-label="Choose a screen"></select>
+      <button data-move="1" aria-label="Next screen">›</button>
+    </div>
+    <div id="frame"><div id="phone" tabindex="-1" aria-label="StyleIQ prototype"></div></div>
+    <aside class="notes">
+      <div id="description" aria-live="polite"></div>
+      <div class="row controls">
+        <button data-move="-1" aria-label="Previous screen">←</button>
+        <button data-move="1" aria-label="Next screen">→</button>
+        <button data-restart>Restart</button>
+      </div>
+    </aside>
+  </main>
+</body>
+</html>
