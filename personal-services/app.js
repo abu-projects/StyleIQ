@@ -1,12 +1,12 @@
 const $ = selector => document.querySelector(selector);
 const phone = $('#phone');
 const pages = [
-  ['closet','Closet grid','Closet Concierge','A $50 home visit includes photography and upload. You can still add pieces yourself.','Select How it works for the visit details, + for photography, or Livia for personal styling.'],
+  ['closet','Closet grid','Closet Concierge','A $50 home visit includes photography and upload. You can still add pieces yourself.','Select More to become a stylist, Livia to hire one, or + for photography. Switch roles above the screen list.'],
   ['concierge','How it works','Closet Concierge','The team photographs the clothes and adds them to the customer’s digital Closet.','Select Request a $50 visit to share preferences. No payment is collected.'],
   ['photos','Add to Closet','In-home photo session','Offer photography before the customer chooses photos to upload.','Select How it works below the photo controls.'],
   ['photography','Session details','In-home photo session','A photographer visits the customer at home. The customer uploads the finished photos later.','Request a photographer and review the details before asking for a quote.'],
   ['livia','Ask Livia','Personal styling','Customers who prefer a personal stylist can explore this option alongside Livia’s AI suggestions.','Select Explore stylists to open Discover.'],
-  ['discover','Discover · People','Personal styling','The existing People tab is the destination. The two profiles here are examples.','Open either stylist’s profile to explore their work and request a session.']
+  ['discover','Discover · People','Personal styling','The existing People tab is the destination. The stylist profiles are examples.','Open either stylist’s profile to explore their work and request a session.']
 ];
 const details = {
   concierge: {
@@ -38,6 +38,7 @@ function nav(active) {
   return '<footer>'+['Today','Closet','Lens','Planner','More'].map((name,j)=>{
     if(j===2) return `<div class="lens dark">${icon('camera',22)}<br>Lens</div>`;
     const inner=`<b class="${active===name?'dark':''}">${icon(['sun','shirt','','calendar-days','ellipsis'][j],22)}</b>${name}`;
+    if(j===4||j===3)return `<button data-go="${j===4?'atelier':'library/planner'}">${inner}</button>`;
     return j===1 ? `<button data-go="closet">${inner}</button>` : `<div>${inner}</div>`;
   }).join('')+'</footer>';
 }
@@ -67,7 +68,7 @@ function grid(){
 function closet(){
   return `<div class="screen with-nav"><div style="background:#f9f7f4">${statusBar}
     <header><h1>Closet</h1><button data-go="livia" class="pill" style="padding:0 15px">${icon('sparkles',19,'#9c713b')} Livia</button>
-    <div class="pill">${icon('heart')}</div><button class="pill" data-go="photos" aria-label="Add to Closet">${icon('plus')}</button></header></div>
+    <button class="pill" data-go="library/wishlist" aria-label="Wishlist">${icon('heart')}</button><button class="pill" data-go="photos" aria-label="Add to Closet">${icon('plus')}</button></header></div>
     <div class="pad">
       <div class="row iq"><div class="pill">✦</div><div style="flex:1;font-size:17px">Closet IQ<p>Explore your wardrobe insights</p></div>${icon('chevron-right')}</div>
       ${offer('concierge','concierge','STYLEIQ CONCIERGE','Short on time?','For <b>$50</b>, our team visits you to photograph and upload your clothes to StyleIQ.')}
@@ -132,13 +133,15 @@ function followButton(id){
   return `<button class="follow" data-follow="${id}" aria-pressed="${follows.has(id)}">${follows.has(id)?'Following':'Follow'}</button>`;
 }
 function portrait(person){
+  if(person.key==="guest")return studio.avatar();
   return `<img class="portrait ${person.key}" src="assets/${person.key}.webp" alt="">`;
 }
 function portfolio(person,labels=false){
+  if(person.key==="guest"||studio.custom(person.key))return studio.gallery(studio.custom(person.key));
   return `<div class="looks">${person.looks.map((key,i)=>`<figure><img src="assets/${key}.webp" alt="${person.titles[i]}">${labels?`<figcaption>${person.titles[i]}</figcaption>`:''}</figure>`).join('')}</div>`;
 }
 function profiles(){
-  return people.map((person,id)=>{
+  return people.map((person,id)=>({person,id})).sort((a,b)=>studio.rank(b.person)-studio.rank(a.person)).map(({person,id})=>{
     const {key,name,direction}=person;
     if(group===2 || (group===1 && !follows.has(id)) || !name.toLowerCase().includes(peopleQuery.trim().toLowerCase())) return '';
     return `<div class="person"><div class="row">
@@ -158,16 +161,17 @@ function discover(){
     </div></div>${nav('More')}`;
 }
 function profile(person,id){
+  studio.viewed(person.key);
   const first=person.name.split(' ')[0];
   return `<div class="screen warm service">${statusBar}${sideHeader('Stylist profile','discover')}
     <div class="pad"><div class="profile">
       ${portrait(person)}<div class="ey">STYLEIQ PERSONAL STYLIST</div>
       <h2>${person.name}</h2><p>${person.direction}</p>
-      <div class="row"><button class="btn" data-go="${person.key}-request">${saved[person.key]?'View request':'Hire '+first}</button>${followButton(id)}</div>
+      <div class="row"><button class="btn" data-go="${person.key}-request">Hire ${first}</button>${followButton(id)}</div>
     </div>
     <h3>About ${first}</h3><p>${person.bio}</p>
     <h3>Featured looks</h3>${portfolio(person,true)}
-    <p class="footnote">Demo profile · Availability and fees are confirmed after a request.</p></div></div>`;
+    ${studio.profileDetails(person.key)}</div></div>`;
 }
 
 const piecesQuestion=['How many pieces?', ['1–10','11–25','26–50','51+','Not sure yet']];
@@ -179,18 +183,8 @@ const services={
     summary:'Professional photos at home. You upload them.', price:'Quote requested',
     next:'A photographer would share a quote and available times before you decide.'}
 };
-for(const person of people){
-  services[person.key]={name:person.name, home:person.key, person,
-    summary:'One-on-one personal styling', price:'Quote requested',
-    next:`${person.name} would reply with availability and a fee before you agree to a session.`};
-}
 const visitQuestions=[piecesQuestion,['Preferred days',['Weekdays','Weekends','Flexible']],['Preferred time',['Morning','Afternoon','Evening','Flexible']]];
-const stylingQuestions=[
-  ['What would you like help with?',['Everyday outfits','Workwear','An event','Closet refresh']],
-  ['What should we work with?',['My Closet','New pieces','A mix of both']],
-  ['When do you need advice?',['This week','Next week','Flexible']]
-];
-const questions=key=>services[key].person?stylingQuestions:visitQuestions;
+const questions=()=>visitQuestions;
 const drafts={}, saved={};
 const storageKey='styleiq-personal-services-v1';
 // Only store preset option indices in this tab. Never send a request or collect contact details.
@@ -223,7 +217,7 @@ function requestView(key,stage){
   const status=pending && !review && stage!=='edit';
   const cancel=status && stage==='cancel';
   const back=cancel?route:review?route+'/edit':status?service.home:pending?route:key;
-  const title=cancel?'Cancel this request?':status?'Request saved':review?'Review your request':service.person?'Your styling brief':'Plan your visit';
+  const title=cancel?'Cancel this request?':status?'Request saved':review?'Review your request':'Plan your visit';
   const caption=status?'AWAITING REPLY':review?'STEP 2 OF 2':'STEP 1 OF 2';
   const fields=questions(key).map(([label,options],i)=>{
     if(status||review) return `<div><dt>${label}</dt><dd>${options[(status?saved[key]:values)[i]]}</dd></div>`;
@@ -232,12 +226,12 @@ function requestView(key,stage){
   }).join('');
   const intro=cancel?'This will remove the saved request from this preview.':status?service.next:
     review?'Check your preferences. This is a request, not a confirmed booking.':
-    service.person?'Tell '+service.name.split(' ')[0]+' what you have in mind.':'Choose your preferences. The exact time and address can be agreed later.';
-  const action=cancel?'Cancel request':status?(service.person?'Back to profile':service.home==='photos'?'Back to Add to Closet':'Back to Closet'):
+    'Choose your preferences. The exact time and address can be agreed later.';
+  const action=cancel?'Cancel request':status?(service.home==='photos'?'Back to Add to Closet':'Back to Closet'):
     review?(pending?'Save changes':'Submit request'):'Review request';
   return `<div class="screen warm service">${statusBar}
     <div class="row spread pad task-head"><button class="pill" data-go="${back}" aria-label="Back">${icon('chevron-left')}</button>
-    <b>${service.person?'Personal styling':'Home visit'}</b><button class="pill" data-go="${service.home}" aria-label="Close">${icon('x')}</button></div>
+    <b>Home visit</b><button class="pill" data-go="${service.home}" aria-label="Close">${icon('x')}</button></div>
     <div class="pad request">
       <div class="ey">${cancel?'MANAGE REQUEST':caption}</div><h2>${title}</h2><p>${intro}</p>
       ${summary(key)}
@@ -257,16 +251,17 @@ const views={closet,photos,livia,discover};
 const requests={};
 for(const [id,person] of people.entries()){
   views[person.key]=()=>profile(person,id);
-  pages.push([person.key,person.name,'Personal styling',person.direction,'Select Hire to request a session. Following a stylist is optional.']);
+  pages.push([person.key,person.name,'Personal styling',person.direction,'Hire a stylist, share selected pieces and submit a brief. Switch to Stylist to respond.']);
 }
 for(const [key,service] of Object.entries(services)){
   const route=key+'-request';
   requests[route]=key;
   views[route]=stage=>requestView(key,stage);
   const idx=pages.findIndex(([id])=>id===key);
-  pages.splice(idx+1,0,[route,service.person?'Hire '+service.name.split(' ')[0]:'Request a visit',pages[idx][2],
+  pages.splice(idx+1,0,[route,'Request a visit',pages[idx][2],
     service.summary+'.','Choose preferences, review and submit. Reopen a saved request to edit or cancel it. This preview never contacts anyone.']);
 }
+const studio=createStudio();
 let current=-1;
 const jump=$('#jump');
 const find=$('#find');
@@ -301,7 +296,7 @@ function render(){
   const info=Object.hasOwn(details,route)?details[route]:null;
   const base=info?.parent || route;
   // Keep the scroll position of the underlying screen while a sheet is open.
-  const retained=phone.dataset.base===base && !requests[route];
+  const retained=phone.dataset.base===base && !requests[route] && !studio.routes.has(route);
   if(previous==='discover' && !retained && phone.dataset.base) peopleScroll=$('.screen').scrollTop;
   if(!retained){
     phone.innerHTML=views[base](stage)+'<div class="home"></div>';
@@ -319,6 +314,7 @@ function render(){
   } else if(retained && previous){
     phone.querySelector(`[data-go="${previous}"]`)?.focus({preventScroll:true});
   } else phone.focus({preventScroll:true});
+  studio.sync(route);
   jump.value=route;
   $('#count').textContent=`${current+1} / ${pages.length}`;
   $('#bar').style.width=(current+1)*100/pages.length+'%';
@@ -391,6 +387,7 @@ document.addEventListener('click',event=>{
     return go(pages[current][0]);
   }
   if('restart' in data){
+    studio.reset();
     follows.clear();
     for(const key of Object.keys(services)){delete saved[key];delete drafts[key]}
     persist();
@@ -404,6 +401,7 @@ document.addEventListener('click',event=>{
   if('follow' in data){
     const id=Number(data.follow);
     if(follows.has(id)) follows.delete(id); else follows.add(id);
+    studio.save();
     if($('#results')) updateResults();
     else button.outerHTML=followButton(id);
     $(`[data-follow="${id}"]`)?.focus({preventScroll:true});
@@ -428,7 +426,7 @@ document.addEventListener('input',e=>{
 });
 jump.onchange=()=>go(jump.value);
 document.addEventListener('keydown',e=>{
-  if((e.target.matches('input, select') && e.key!=='Escape')||e.altKey||e.ctrlKey||e.metaKey) return;
+  if((e.target.matches('input, select, textarea') && e.key!=='Escape')||e.altKey||e.ctrlKey||e.metaKey) return;
   if(e.key==='ArrowRight') move(1);
   if(e.key==='ArrowLeft') move(-1);
   if(e.key==='Escape' && !e.target.matches('input[type=search]')) go(details[pages[current][0]]?.parent || phone.querySelector('[aria-label="Back"]')?.dataset.go || 'closet');
